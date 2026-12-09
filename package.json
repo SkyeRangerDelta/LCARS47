@@ -51,7 +51,7 @@
     "ffmpeg-static": "^5.3.0",
     "libsodium-wrappers": "^0.8.4",
     "luxon": "^3.7.2",
-    "mongodb": "^7.5.0",
+    "mongodb": "^7.8.0",
     "opusscript": "^0.1.1",
     "pocketbase": "^0.27.0",
     "swagger-ui-express": "^5.0.1",
