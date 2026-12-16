@@ -65,14 +65,14 @@
     "@types/express": "^5.0.6",
     "@types/luxon": "^3.7.2",
     "@types/swagger-ui-express": "^4.1.8",
-    "@vitest/coverage-v8": "^4.1.10",
+    "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^10.7.0",
     "jsdoc": "^4.0.5",
     "semantic-release": "^25.0.7",
     "type-coverage": "^2.29.7",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.59.4",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   },
   "engines": {
     "node": ">=24"
