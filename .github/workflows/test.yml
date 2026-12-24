@@ -36,8 +36,25 @@ jobs:
     - name: Generate ENV
       run: |
         pwd
-        touch .env
-        echo $ENV_DATA | base64 --decode > .env
+        if [ -n "$ENV_DATA" ]; then
+          echo $ENV_DATA | base64 --decode > .env
+        else
+          # Dependabot PRs get no Actions secrets. Placeholders let the suite load.
+          cat > .env <<'EOF'
+        TOKEN=ci-placeholder
+        RDS=mongodb://127.0.0.1:27017/ci
+        PLDYNID=1
+        LCARSID=1
+        ANTHROPIC_API_KEY=ci-placeholder
+        MEDIALOG=1
+        ENGINEERING=1
+        SIMLAB=1
+        DEVLAB=1
+        BESZEL_URL=http://127.0.0.1:1
+        BESZEL_EMAIL=ci@example.invalid
+        BESZEL_PASSWORD=ci-placeholder
+        EOF
+        fi
 
     - name: Cache
       uses: actions/cache@v6
@@ -51,11 +68,9 @@ jobs:
     - name: Run Unit Tests
       id: unit-tests
       run: |
-        # Ensure logs directory exists for tee command in npm test script
-        mkdir -p logs/tests
-
+        # Call vitest directly: `npm test` pipes to tee, which hides a failing exit code
         set +e
-        OUTPUT=$(npm run test 2>&1)
+        OUTPUT=$(npx vitest run 2>&1)
         EXIT_CODE=$?
         set -e
 
@@ -65,8 +80,9 @@ jobs:
         CLEAN_OUTPUT=$(echo "$OUTPUT" | sed 's/\x1b\[[0-9;]*m//g')
 
         # Parse test results from Vitest output
-        PASSED=$(echo "$CLEAN_OUTPUT" | grep -oE 'Tests\s+[0-9]+ passed' | grep -oE '[0-9]+' || echo "0")
-        FAILED=$(echo "$CLEAN_OUTPUT" | grep -oE '[0-9]+ failed' | grep -oE '[0-9]+' || echo "0")
+        SUMMARY=$(echo "$CLEAN_OUTPUT" | grep -E '^\s+Tests\s' | tail -1)
+        PASSED=$(echo "$SUMMARY" | grep -oE '[0-9]+ passed' | grep -oE '[0-9]+' || echo "0")
+        FAILED=$(echo "$SUMMARY" | grep -oE '[0-9]+ failed' | grep -oE '[0-9]+' || echo "0")
         TOTAL=$((PASSED + FAILED))
 
         if [ "$EXIT_CODE" -eq 0 ]; then
