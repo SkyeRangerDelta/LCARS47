@@ -29,6 +29,10 @@ jobs:
     name: Semantic Release
     runs-on: ubuntu-latest
     if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    outputs:
+      published: ${{ steps.semantic-release.outputs.published }}
+      version: ${{ steps.semantic-release.outputs.version }}
+      tag: ${{ steps.semantic-release.outputs.tag }}
 
     steps:
       - uses: actions/checkout@v7
@@ -52,10 +56,12 @@ jobs:
       - name: Install Dependencies
         run: npm i
 
+      # Exposes `published` (and `version`/`tag` when true) as step outputs
       - name: Release
+        id: semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx semantic-release
+        run: node .github/scripts/semantic-release.mjs
 
 
   deploy:
@@ -97,8 +103,10 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          # `latest` is what Komodo runs, so only a master release moves it
           tags: |
-            type=raw,value=${{ github.ref_name == 'master' && 'latest' || 'experimental' }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/master' && needs.release.outputs.published == 'true' }}
+            type=raw,value=experimental,enable=${{ github.ref != 'refs/heads/master' }}
             type=raw,value=${{ github.sha }}
 
       - name: Build and push Docker image
@@ -145,3 +153,52 @@ jobs:
 
       - name: Push changes
         run: git push origin HEAD:Experimental
+
+  # Only a release cut from master reaches Komodo. The key lives in the `komodo`
+  # environment, which only master may use, so an edit to this file on another
+  # branch can't get at it.
+  komodo:
+    name: Update the bot in Komodo
+    runs-on: ubuntu-latest
+    needs: [release, deploy]
+    if: github.ref == 'refs/heads/master' && needs.release.outputs.published == 'true'
+    environment: komodo
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # Joins the tailnet as this workflow, with no stored Tailscale key
+      id-token: write
+    steps:
+      - name: Checkout the release
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+          persist-credentials: false
+
+      - name: Look for the settings
+        id: settings
+        env:
+          KOMODO_URL: ${{ secrets.KOMODO_URL }}
+          KOMODO_API_KEY: ${{ secrets.KOMODO_API_KEY }}
+          KOMODO_API_SECRET: ${{ secrets.KOMODO_API_SECRET }}
+          KOMODO_STACK: ${{ secrets.KOMODO_STACK }}
+          TS_CLIENT_ID: ${{ vars.TS_CLIENT_ID }}
+          TS_AUDIENCE: ${{ vars.TS_AUDIENCE }}
+        run: .github/scripts/komodo.sh settings
+
+      - name: Join the tailnet
+        if: steps.settings.outputs.ready == 'true'
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ vars.TS_CLIENT_ID }}
+          audience: ${{ vars.TS_AUDIENCE }}
+          tags: tag:github-deploy
+
+      - name: Deploy
+        if: steps.settings.outputs.ready == 'true'
+        env:
+          KOMODO_URL: ${{ secrets.KOMODO_URL }}
+          KOMODO_API_KEY: ${{ secrets.KOMODO_API_KEY }}
+          KOMODO_API_SECRET: ${{ secrets.KOMODO_API_SECRET }}
+          KOMODO_STACK: ${{ secrets.KOMODO_STACK }}
+        run: .github/scripts/komodo.sh deploy

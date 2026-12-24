@@ -35,10 +35,10 @@ export default tseslint.config(
     }
   },
   {
-    // A four-line CommonJS build script. Type-aware rules judge it as untyped
+    // Plain JS helpers outside tsconfig. Type-aware rules judge them as untyped
     // TypeScript and produce a wall of noise about `require`; syntax and
     // correctness rules still apply, which is the coverage worth having.
-    files: ['dockerBuild.js'],
+    files: ['dockerBuild.js', '.github/scripts/*.mjs'],
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: {
       globals: {
