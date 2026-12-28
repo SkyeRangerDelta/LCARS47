@@ -1,3 +1,10 @@
+## [7.1.2](https://github.com/SkyeRangerDelta/LCARS47/compare/V47.7.1.1...V47.7.1.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deps:** ship dependency updates ([#188](https://github.com/SkyeRangerDelta/LCARS47/issues/188)) ([580b793](https://github.com/SkyeRangerDelta/LCARS47/commit/580b793e473c600f67ccc9d66e68ff8411d57b5c))
+
 ## [7.1.1](https://github.com/SkyeRangerDelta/LCARS47/compare/V47.7.1.0...V47.7.1.1) (2026-12-13)
 
 
